@@ -1,0 +1,1 @@
+Error: The following options are not supported with --yul-backend=yulc: --optimize.

@@ -536,6 +536,35 @@ but their presence is checked only at runtime, they are not needed for the build
 
     The emscripten builds require Z3 and will statically link against it instead.
 
+.. _yulc-build:
+
+The libyulc Yul Backend
+-----------------------
+
+``-DUSE_YULC=ON`` links ``solc`` against
+`libyulc <https://github.com/powdr-labs/yul-compiler>`_ and enables
+:ref:`--yul-backend=yulc <yul-backend>`. It is off by default.
+
+libyulc is a Lean-compiled compiler and is not built from source here; a prebuilt
+release is downloaded and cached in the build directory. The merged static archive
+is linked in, so ``solc`` remains a single self-contained binary -- a considerably
+larger one, since the archive carries the Lean runtime.
+
+.. code-block:: sh
+
+    cmake .. -DUSE_YULC=ON
+
+To build against a local checkout of yul-compiler instead of the pinned release,
+point ``YULC_ROOT`` at a directory holding ``yulc.h`` and ``libyulc.a`` (which is
+what ``scripts/build-c-lib.sh`` writes to ``.lake/build/c``):
+
+.. code-block:: sh
+
+    cmake .. -DUSE_YULC=ON -DYULC_ROOT=/path/to/yul-compiler/.lake/build/c
+
+Only x86-64 Linux is supported, and the option cannot be combined with
+``-DSOLC_LINK_STATIC=ON``.
+
 The Version String in Detail
 ============================
 

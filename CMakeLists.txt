@@ -50,6 +50,11 @@ option(
 	"Only build library targets that can be statically linked against. Do not build executables or tests."
 	OFF
 )
+option(
+	USE_YULC
+	"Link solc against libyulc, the powdr-labs verified Yul -> EVM compiler, and enable --yul-backend=yulc."
+	OFF
+)
 mark_as_advanced(PROFILE_OPTIMIZER_STEPS)
 mark_as_advanced(IGNORE_VENDORED_DEPENDENCIES)
 mark_as_advanced(ONLY_BUILD_SOLIDITY_LIBRARIES)
@@ -71,6 +76,10 @@ else ()
 endif()
 
 find_package(Threads)
+
+if (USE_YULC)
+  include(yulc)
+endif()
 
 if(NOT PEDANTIC)
   message(WARNING "-- Pedantic build flags turned off. Warnings will not make compilation fail. This is NOT recommended in development builds.")

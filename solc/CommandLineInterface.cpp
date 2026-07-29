@@ -43,6 +43,10 @@
 
 #include <libyul/YulStack.h>
 
+#ifdef SOLC_HAVE_YULC
+#include <yulc.h>
+#endif
+
 #include <libevmasm/Ethdebug.h>
 #include <libevmasm/Disassemble.h>
 
@@ -859,7 +863,10 @@ void CommandLineInterface::processInput()
 		serveLSP();
 		break;
 	case InputMode::Assembler:
-		assembleYul(m_options.assembly.targetMachine);
+		if (m_options.assembly.yulBackend == YulBackend::Yulc)
+			assembleYulWithYulc();
+		else
+			assembleYul(m_options.assembly.targetMachine);
 		break;
 	case InputMode::Linker:
 		link();
@@ -1293,6 +1300,46 @@ std::string CommandLineInterface::objectWithLinkRefsHex(evmasm::LinkerObject con
 			out += "\n" + libraryPlaceholderHint(linkRef.second);
 	}
 	return out;
+}
+
+void CommandLineInterface::assembleYulWithYulc()
+{
+	solAssert(m_options.input.mode == InputMode::Assembler);
+	solAssert(m_options.assembly.yulBackend == YulBackend::Yulc);
+
+#ifndef SOLC_HAVE_YULC
+	solThrow(
+		CommandLineExecutionError,
+		"This binary was built without libyulc support. Rebuild solc with -DUSE_YULC=ON to use "
+		"--yul-backend=yulc."
+	);
+#else
+	// libyulc accepts exactly what its own CLI accepts: one complete Yul program,
+	// block- or object-rooted, with child objects and data segments resolved
+	// during compilation. So each source unit is handed over verbatim and comes
+	// back as finished creation bytecode.
+	for (auto const& [sourceUnitName, yulSource]: m_fileReader.sourceUnits())
+	{
+		uint8_t* bytecode = nullptr;
+		size_t bytecodeLength = 0;
+		int const status = yulc_compile(yulSource.c_str(), &bytecode, &bytecodeLength);
+
+		if (status != YULC_OK)
+			solThrow(
+				CommandLineExecutionError,
+				sourceUnitName + ": " + yulc_status_string(status) + " (libyulc)"
+			);
+
+		// yulc_compile() hands over ownership of the buffer.
+		bytes bytecodeBytes(bytecode, bytecode + bytecodeLength);
+		yulc_free(bytecode);
+
+		sout() << std::endl << "======= " << sourceUnitName << " (EVM) =======" << std::endl;
+		solAssert(m_options.compiler.outputs.binary);
+		sout() << std::endl << "Binary representation:" << std::endl;
+		sout() << util::toHex(bytecodeBytes) << std::endl;
+	}
+#endif
 }
 
 void CommandLineInterface::assembleYul(yul::YulStack::Machine _targetMachine)

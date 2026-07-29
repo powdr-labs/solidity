@@ -272,6 +272,57 @@ BOOST_AUTO_TEST_CASE(via_ir_options)
 		BOOST_TEST(parseCommandLine({"solc", viaIrOption, "contract.sol"}).output.viaIR);
 }
 
+BOOST_AUTO_TEST_CASE(yul_backend_option)
+{
+	BOOST_TEST(
+		(parseCommandLine({"solc", "--strict-assembly", "contract.yul"}).assembly.yulBackend == YulBackend::Solc)
+	);
+	BOOST_TEST(
+		(parseCommandLine({"solc", "--strict-assembly", "--yul-backend=solc", "contract.yul"}).assembly.yulBackend == YulBackend::Solc)
+	);
+
+	CommandLineOptions const yulcOptions =
+		parseCommandLine({"solc", "--strict-assembly", "--yul-backend=yulc", "contract.yul"});
+	BOOST_TEST((yulcOptions.assembly.yulBackend == YulBackend::Yulc));
+
+	// libyulc produces bytecode and nothing else, so the assembler-mode output
+	// defaults must be narrowed down to just --bin.
+	CompilerOutputs expectedOutputs;
+	expectedOutputs.binary = true;
+	BOOST_TEST((yulcOptions.compiler.outputs == expectedOutputs));
+}
+
+BOOST_AUTO_TEST_CASE(yul_backend_option_invalid)
+{
+	std::vector<std::pair<std::vector<std::string>, std::string>> const invalidInputs = {
+		{
+			{"solc", "--strict-assembly", "--yul-backend=lean", "contract.yul"},
+			"Invalid option for --yul-backend: lean"
+		},
+		{
+			{"solc", "--yul-backend=yulc", "contract.sol"},
+			"The following options are not supported in the current input mode: --yul-backend"
+		},
+		{
+			{"solc", "--strict-assembly", "--yul-backend=yulc", "--asm", "contract.yul"},
+			"The following outputs are not available with --yul-backend=yulc (only --bin is): --asm."
+		},
+		{
+			{"solc", "--strict-assembly", "--yul-backend=yulc", "--optimize", "contract.yul"},
+			"The following options are not supported with --yul-backend=yulc: --optimize."
+		},
+	};
+
+	for (auto const& [commandLine, expectedErrorMessage]: invalidInputs)
+	{
+		auto hasCorrectMessage = [&](CommandLineValidationError const& _exception)
+		{
+			return _exception.what() == expectedErrorMessage;
+		};
+		BOOST_CHECK_EXCEPTION(parseCommandLine(commandLine), CommandLineValidationError, hasCorrectMessage);
+	}
+}
+
 BOOST_AUTO_TEST_CASE(assembly_mode_options)
 {
 	static std::vector<std::tuple<std::vector<std::string>, YulStack::Machine>> const allowedCombinations = {

@@ -128,6 +128,42 @@ to code as data to deploy contracts. This Yul mode is available for the commandl
     Yul is in active development and bytecode generation is only fully implemented for the EVM dialect of Yul
     with EVM 1.0 as target.
 
+.. _yul-backend:
+
+Choosing the Code Generator
+---------------------------
+
+In stand-alone mode, ``--yul-backend`` selects which code generator turns Yul into
+EVM bytecode:
+
+``solc`` (the default)
+    The code generator built into this compiler, described in the rest of this
+    document.
+
+``yulc``
+    `libyulc <https://github.com/powdr-labs/yul-compiler>`_, a Yul to EVM compiler
+    written and proved correct in Lean.
+
+.. code-block:: sh
+
+    solc --strict-assembly --yul-backend yulc input.yul
+
+``--yul-backend=yulc`` requires a compiler built with ``-DUSE_YULC=ON``; see
+:ref:`building the compiler <yulc-build>`. It accepts the same input as the default
+backend -- a Yul block or a Yul object, with child objects and data segments
+resolved during compilation -- but it produces only the ``--bin`` output. There is
+no assembly text, no assembly JSON, no AST and no source mapping to report, and
+because the compiler only emits code it has proved correct, it rejects
+``--optimize`` and the other optimizer options rather than silently ignoring them.
+It also cannot resolve ``--libraries`` placeholders.
+
+Passing a program that the verified compiler does not cover is an error rather than
+a fallback to the default backend:
+
+.. code-block:: none
+
+    Error: input.yul: parsed, but uses unsupported compiler features (libyulc)
+
 
 Informal Description of Yul
 ===========================

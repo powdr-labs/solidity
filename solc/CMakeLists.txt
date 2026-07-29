@@ -7,6 +7,14 @@ set(libsolcli_sources
 add_library(solcli ${libsolcli_sources})
 target_link_libraries(solcli PUBLIC solidity Boost::boost Boost::program_options)
 
+if (USE_YULC)
+	# PRIVATE: yulc.h is an implementation detail of CommandLineInterface.cpp and
+	# nothing outside solcli refers to it. The archive itself still propagates to
+	# the solc link, as it must -- it may only be linked into an executable.
+	target_link_libraries(solcli PRIVATE Yulc::yulc)
+	target_compile_definitions(solcli PRIVATE SOLC_HAVE_YULC)
+endif()
+
 set(sources main.cpp)
 
 add_executable(solc ${sources})

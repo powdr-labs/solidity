@@ -47,6 +47,16 @@
 namespace solidity::frontend
 {
 
+/// Backend used to turn Yul into EVM bytecode in assembler mode.
+enum class YulBackend
+{
+	/// solc's own Yul code generator.
+	Solc,
+	/// libyulc, the powdr-labs verified Yul -> EVM compiler. Only available in
+	/// binaries built with USE_YULC=ON.
+	Yulc
+};
+
 enum class InputMode
 {
 	Help,
@@ -217,6 +227,7 @@ struct CommandLineOptions
 		bool operator!=(Assembly const&) const noexcept = default;
 
 		yul::YulStack::Machine targetMachine = yul::YulStack::Machine::EVM;
+		YulBackend yulBackend = YulBackend::Solc;
 	} assembly;
 
 	struct Linker
