@@ -536,6 +536,71 @@ but their presence is checked only at runtime, they are not needed for the build
 
     The emscripten builds require Z3 and will statically link against it instead.
 
+.. _yulc-build:
+
+The libyulc Yul Backend
+-----------------------
+
+``-DUSE_YULC=ON`` links ``solc`` against
+`libyulc <https://github.com/powdr-labs/yul-compiler>`_ and enables
+:ref:`--yul-backend=yulc <yul-backend>`. It is off by default.
+
+libyulc is a Lean-compiled compiler and is not built from source here; a prebuilt
+release is downloaded and cached in the build directory. The merged static archive
+is linked in, so ``solc`` remains a single self-contained binary -- a considerably
+larger one, since the archive carries the Lean runtime.
+
+.. code-block:: sh
+
+    cmake .. -DUSE_YULC=ON
+
+To build against a local checkout of yul-compiler instead of the pinned release,
+point ``YULC_ROOT`` at a directory holding ``yulc.h`` and ``libyulc.a`` (which is
+what ``scripts/build-c-lib.sh`` writes to ``.lake/build/c``):
+
+.. code-block:: sh
+
+    cmake .. -DUSE_YULC=ON -DYULC_ROOT=/path/to/yul-compiler/.lake/build/c
+
+Only x86-64 Linux is supported, and the option cannot be combined with
+``-DSOLC_LINK_STATIC=ON``.
+
+Most of the size the archive adds is code, but a large part of it is just the
+symbol table; see :ref:`stripping-symbols` if that matters to you.
+
+.. _stripping-symbols:
+
+Stripping Symbols
+-----------------
+
+``-DSOLC_STRIP_SYMBOLS=ON`` passes ``-s`` to the linker when ``solc`` is linked,
+which leaves the symbol table (``.symtab``/``.strtab``) out of the executable. It
+is off by default and currently only takes effect on Linux.
+
+This is worth its own option mostly because of :ref:`libyulc <yulc-build>`, whose
+Lean-mangled symbol names are far bigger than the code they name. With
+``-DUSE_YULC=ON -DCMAKE_BUILD_TYPE=Release``, the symbol table is a third of the
+binary:
+
+.. code-block:: text
+
+    -DSOLC_STRIP_SYMBOLS=OFF   339 MiB
+    -DSOLC_STRIP_SYMBOLS=ON    226 MiB
+
+Without libyulc there is much less to gain: the same build goes from 20 MiB to
+17 MiB.
+
+Note that ``-s`` discards debug info together with the symbol table, so turning it
+on in a ``RelWithDebInfo`` build -- which is what a build from a git checkout
+defaults to -- leaves you with a binary you cannot debug. That is why it is opt-in
+rather than tied to the build type.
+
+Solidity itself never symbolizes anything at runtime: it installs no crash handler
+and does not use ``boost::stacktrace``, so its own error output is unaffected. What
+you lose is the ability of external tools -- ``gdb``, ``perf``, ``addr2line`` -- to
+name anything but the handful of exported dynamic symbols. Keep an unstripped copy
+around if you expect to need that.
+
 The Version String in Detail
 ============================
 

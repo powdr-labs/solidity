@@ -36,6 +36,7 @@ endif()
 
 option(SOLC_LINK_STATIC "Link solc executable statically on supported platforms" OFF)
 option(SOLC_STATIC_STDLIBS "Link solc against static versions of libgcc and libstdc++ on supported platforms" OFF)
+option(SOLC_STRIP_SYMBOLS "Discard the symbol table from the solc executable at link time on supported platforms" OFF)
 option(STRICT_Z3_VERSION "Require the exact version of Z3 solver expected by our test suite." ON)
 option(PEDANTIC "Enable extra warnings and pedantic build flags. Treat all warnings as errors." ON)
 option(PROFILE_OPTIMIZER_STEPS "Output performance metrics for the optimiser steps." OFF)
@@ -48,6 +49,11 @@ them in the typical locations, including system-wide dirs."
 option(
 	ONLY_BUILD_SOLIDITY_LIBRARIES
 	"Only build library targets that can be statically linked against. Do not build executables or tests."
+	OFF
+)
+option(
+	USE_YULC
+	"Link solc against libyulc, the powdr-labs verified Yul -> EVM compiler, and enable --yul-backend=yulc."
 	OFF
 )
 mark_as_advanced(PROFILE_OPTIMIZER_STEPS)
@@ -71,6 +77,10 @@ else ()
 endif()
 
 find_package(Threads)
+
+if (USE_YULC)
+  include(yulc)
+endif()
 
 if(NOT PEDANTIC)
   message(WARNING "-- Pedantic build flags turned off. Warnings will not make compilation fail. This is NOT recommended in development builds.")

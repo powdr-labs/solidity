@@ -96,6 +96,9 @@ private:
 	static std::string objectWithLinkRefsHex(evmasm::LinkerObject const& _obj);
 
 	void assembleYul(yul::YulStack::Machine _targetMachine);
+	/// Assembles the Yul input with libyulc instead of solc's own code generator.
+	/// Only produces the binary output; see --yul-backend.
+	void assembleYulWithYulc();
 
 	void outputCompilationResults();
 

@@ -1,0 +1,1 @@
+Error: The following outputs are not available with --yul-backend=yulc (only --bin is): --asm.

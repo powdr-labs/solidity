@@ -57,6 +57,7 @@ static std::string const g_strImportAst = "import-ast";
 static std::string const g_strImportEvmAssemblerJson = "import-asm-json";
 static std::string const g_strInputFile = "input-file";
 static std::string const g_strYul = "yul";
+static std::string const g_strYulBackend = "yul-backend";
 static std::string const g_strYulDialect = "yul-dialect";
 static std::string const g_strDebugInfo = "debug-info";
 static std::string const g_strIPFS = "ipfs";
@@ -123,6 +124,16 @@ static std::set<std::string> const g_machineArgs
 static std::set<std::string> const g_yulDialectArgs
 {
 	g_strEVM
+};
+
+static std::string const g_strYulBackendSolc = "solc";
+static std::string const g_strYulBackendYulc = "yulc";
+
+/// Possible arguments to for --yul-backend
+static std::set<std::string> const g_yulBackendArgs
+{
+	g_strYulBackendSolc,
+	g_strYulBackendYulc
 };
 
 /// Possible arguments to for --metadata-hash
@@ -709,6 +720,18 @@ General Information)").c_str(),
 			po::value<std::string>()->value_name(util::joinHumanReadable(g_yulDialectArgs, ",")),
 			"Input dialect to use in assembly or yul mode."
 		)
+		(
+			g_strYulBackend.c_str(),
+			po::value<std::string>()->value_name(util::joinHumanReadable(g_yulBackendArgs, ","))
+				->default_value(g_strYulBackendSolc),
+			("Code generator to use for translating Yul to EVM bytecode in assembly mode. "
+			"'" + g_strYulBackendSolc + "' is solc's own code generator. "
+			"'" + g_strYulBackendYulc + "' is libyulc, the formally verified compiler from "
+			"https://github.com/powdr-labs/yul-compiler. It produces only the --" +
+			CompilerOutputs::componentName(&CompilerOutputs::binary) + " output, and rejects "
+			"--" + g_strOptimize + " and the other optimizer options because it optimizes "
+			"according to its own proofs. Requires a binary built with USE_YULC=ON.").c_str()
+		)
 	;
 	desc.add(assemblyModeOptions);
 
@@ -1076,7 +1099,8 @@ void CommandLineParser::processArgs()
 		{g_strModelCheckerBMCLoopIterations, {InputMode::Compiler, InputMode::CompilerWithASTImport}},
 		{g_strModelCheckerContracts, {InputMode::Compiler, InputMode::CompilerWithASTImport}},
 		{g_strModelCheckerTargets, {InputMode::Compiler, InputMode::CompilerWithASTImport}},
-		{g_strViaSSACFG, {InputMode::Compiler, InputMode::CompilerWithASTImport, InputMode::Assembler}}
+		{g_strViaSSACFG, {InputMode::Compiler, InputMode::CompilerWithASTImport, InputMode::Assembler}},
+		{g_strYulBackend, {InputMode::Assembler}}
 	};
 	std::vector<std::string> invalidOptionsForCurrentInputMode;
 	for (auto const& [optionName, inputModes]: validOptionInputModeCombinations)
@@ -1361,7 +1385,66 @@ void CommandLineParser::processArgs()
 				solThrow(CommandLineValidationError, "Invalid option for --" + g_strYulDialect + ": " + dialect);
 		}
 
+		{
+			auto const& backend = m_args[g_strYulBackend].as<std::string>();
+			if (backend == g_strYulBackendSolc)
+				m_options.assembly.yulBackend = YulBackend::Solc;
+			else if (backend == g_strYulBackendYulc)
+				m_options.assembly.yulBackend = YulBackend::Yulc;
+			else
+				solThrow(CommandLineValidationError, "Invalid option for --" + g_strYulBackend + ": " + backend);
+		}
+
 		m_options.output.viaSSACFG = m_args.contains(g_strViaSSACFG);
+
+		if (m_options.assembly.yulBackend == YulBackend::Yulc)
+		{
+			// libyulc takes Yul source and returns bytecode. It exposes neither the
+			// intermediate assembly nor an AST, it applies its own proof-carrying
+			// optimizations rather than solc's, and it emits fully resolved objects
+			// with no link references. Reject anything that would silently do
+			// something other than what was asked for.
+			std::string const withBackend =
+				" with --" + g_strYulBackend + "=" + g_strYulBackendYulc;
+
+			std::vector<std::string> unsupportedOutputs;
+			for (auto&& [optionName, outputComponent]: CompilerOutputs::componentMap())
+				if (outputComponent != &CompilerOutputs::binary && m_args.count(optionName) > 0)
+					unsupportedOutputs.push_back(optionName);
+			if (!unsupportedOutputs.empty())
+				solThrow(
+					CommandLineValidationError,
+					"The following outputs are not available" + withBackend + " (only --" +
+					CompilerOutputs::componentName(&CompilerOutputs::binary) + " is): " +
+					joinOptionNames(unsupportedOutputs) + "."
+				);
+
+			std::vector<std::string> unsupportedOptions;
+			for (std::string const& optionName: {
+				g_strOptimize,
+				g_strOptimizeRuns,
+				g_strOptimizeYul,
+				g_strNoOptimizeYul,
+				g_strYulOptimizations,
+				g_strLibraries,
+				g_strViaSSACFG,
+			})
+				// Some of these carry a default value, which makes them present in
+				// m_args even when the user did not pass them.
+				if (m_args.count(optionName) > 0 && !m_args[optionName].defaulted())
+					unsupportedOptions.push_back(optionName);
+			if (!unsupportedOptions.empty())
+				solThrow(
+					CommandLineValidationError,
+					"The following options are not supported" + withBackend + ": " +
+					joinOptionNames(unsupportedOptions) + "."
+				);
+
+			// The assembler-mode defaults above also request the text representation
+			// and the pretty-printed source, which this backend cannot produce.
+			m_options.compiler.outputs = CompilerOutputs{};
+			m_options.compiler.outputs.binary = true;
+		}
 
 		if (m_options.compiler.outputs.ethdebugProgram || m_options.compiler.outputs.ethdebugProgramRuntime)
 		{
