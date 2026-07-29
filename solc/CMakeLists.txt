@@ -39,3 +39,14 @@ elseif(SOLC_STATIC_STDLIBS AND UNIX AND NOT APPLE)
 		LINK_FLAGS "-static-libgcc -static-libstdc++"
 	)
 endif()
+
+if(SOLC_STRIP_SYMBOLS AND UNIX AND NOT APPLE)
+	# Tell the linker to omit .symtab/.strtab. Note that this discards the debug
+	# info of a RelWithDebInfo build along with them, which is why it is opt-in
+	# even though the default build type is not Release.
+	#
+	# target_link_options() rather than the LINK_FLAGS property above, because
+	# this has to compose with whatever SOLC_LINK_STATIC or SOLC_STATIC_STDLIBS
+	# already put there.
+	target_link_options(solc PRIVATE "LINKER:-s")
+endif()
