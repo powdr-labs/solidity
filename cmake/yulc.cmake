@@ -17,7 +17,7 @@
 
 set(YULC_VERSION "0.0.1" CACHE STRING "Version of the libyulc release to download")
 set(YULC_RELEASE_SHA256
-	"0000000000000000000000000000000000000000000000000000000000000000"
+	"1b8bf1c09cb6b3feaef4efe3d10c3c3348d0a96dc3cf17ba818aabe357d0f32f"
 	CACHE STRING "SHA-256 of the libyulc release tarball"
 )
 set(YULC_ROOT "" CACHE PATH
@@ -40,7 +40,9 @@ if (YULC_ROOT)
 	set(_yulc_dir "${YULC_ROOT}")
 	message(STATUS "Using libyulc from ${_yulc_dir}")
 else()
-	set(_yulc_name "libyulc-${YULC_VERSION}-x86_64-linux")
+	# The release workflow derives the tarball name from the tag by stripping only
+	# the "libyulc-" prefix, so the "v" stays in it.
+	set(_yulc_name "libyulc-v${YULC_VERSION}-x86_64-linux")
 	include(FetchContent)
 	FetchContent_Declare(
 		yulc
