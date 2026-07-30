@@ -15,9 +15,9 @@
 # no linker accepts inside a shared object. The release also ships libyulc.so
 # for that case, but solc does not need it.
 
-set(YULC_VERSION "0.0.1" CACHE STRING "Version of the libyulc release to download")
+set(YULC_VERSION "0.0.2" CACHE STRING "Version of the libyulc release to download")
 set(YULC_RELEASE_SHA256
-	"1b8bf1c09cb6b3feaef4efe3d10c3c3348d0a96dc3cf17ba818aabe357d0f32f"
+	"6b21a4d6d0c280769372085cb08386ce9409ffc61aba4a1ed351dd236a721356"
 	CACHE STRING "SHA-256 of the libyulc release tarball"
 )
 set(YULC_ROOT "" CACHE PATH
